@@ -49,8 +49,18 @@ function saveRound() {
 let MANIFEST = [];
 const holeCache = new Map();
 let D = null; // Active hole JSON
-let activeHoleNum = 1;
+let activeHoleNum = 1; // 1..27 (1..9 King, 10..18 General, 19..27 Deacon)
+const ROTATIONS = {
+  KG: { label: "King → General", yds: "6,665y · Par 72", order: [1,2,3,4,5,6,7,8,9, 10,11,12,13,14,15,16,17,18] },
+  GD: { label: "General → Deacon", yds: "6,612y · Par 72", order: [10,11,12,13,14,15,16,17,18, 19,20,21,22,23,24,25,26,27] },
+  DK: { label: "Deacon → King", yds: "6,559y · Par 72", order: [19,20,21,22,23,24,25,26,27, 1,2,3,4,5,6,7,8,9] },
+};
+let activeRot = "KG";
+try { const sr = localStorage.getItem("palmer_rot_v1"); if (sr && ROTATIONS[sr]) activeRot = sr; } catch {}
 const holeTeeChoice = {}; // per-hole selected tee club id
+
+function rotOrder() { return ROTATIONS[activeRot].order; }
+function holePosInRot(n) { const idx = rotOrder().indexOf(n); return idx >= 0 ? idx + 1 : null; }
 
 let XMIN = -115, XMAX = 115, ZMIN = -220, ZMAX = 230, NX = 48, NZ = 94, MINFT = 680, MAXFT = 805, GMFT = 775;
 let W_YD = 230, L_YD = 450;
@@ -1384,8 +1394,9 @@ function syncPlanUI() {
   const sign = PLAN.landDiffFt >= 0 ? "+" : "";
 
   // Top hole bar
+  const pos = holePosInRot(m.n);
   document.getElementById("h-dot").className = `hdot ${m.tag}`;
-  document.getElementById("h-title").textContent = `${m.nine[0]}${m.nineH} · #${m.n}`;
+  document.getElementById("h-title").textContent = pos ? `${m.nine[0]}${m.nineH} · #${pos}` : `${m.nine} ${m.nineH}`;
   document.getElementById("h-sub").textContent = `Par ${m.par} · ${m.yds}y · HCP ${m.hcp}`;
   document.getElementById("fab-plan").textContent = `${m.nine} ${m.nineH} Plan`;
   document.getElementById("btn-cam-app").style.display = PLAN.isPar3 ? "none" : "inline-block";
@@ -1501,12 +1512,13 @@ function syncPlanUI() {
   // Live Collapsible Caddie Call Card
   updateCaddieCard();
 
-  // Round score badge in top bar
-  const played = Object.keys(roundData).filter(k => roundData[k]?.score);
+  // Round score badge in top bar (follows active 18-hole rotation!)
+  const ord = rotOrder();
+  const played = ord.filter(k => roundData[k]?.score);
   const badge = document.getElementById("h-tot-badge");
   if (played.length) {
     const tot = played.reduce((s, k) => s + roundData[k].score, 0);
-    const parSum = played.reduce((s, k) => s + (MANIFEST[Number(k)-1]?.par || 4), 0);
+    const parSum = played.reduce((s, k) => s + (MANIFEST[k-1]?.par || 4), 0);
     const diff = tot - parSum;
     badge.style.display = "inline-block";
     badge.textContent = `${tot} (${diff === 0 ? "E" : (diff > 0 ? "+" + diff : diff)})`;
@@ -1812,8 +1824,11 @@ function renderRoundCard() {
     missByClub[clubId][res]++; missByClub[clubId].tot++;
   };
 
-  let rowsHtml = "<tr><th>#</th><th>Par</th><th>Scr</th><th>Put</th><th>Tee</th><th>App</th></tr>";
-  for (const mh of MANIFEST) {
+  let rowsHtml = "<tr><th>Hole</th><th>Par</th><th>Scr</th><th>Put</th><th>Tee</th><th>App</th></tr>";
+  const ord = rotOrder();
+  for (let idx = 0; idx < ord.length; idx++) {
+    const mh = MANIFEST[ord[idx] - 1];
+    if (!mh) continue;
     const e = roundData[mh.n];
     const has = e && e.score;
     if (has) {
@@ -1826,7 +1841,7 @@ function renderRoundCard() {
     const cName = id => (bag.find(x => x.id === id)?.short || id || "");
     const teeStr = e && (mh.par === 3 ? e.gir : e.fir) ? `${cName(e.teeClub)} ${fmt(mh.par === 3 ? e.gir : e.fir)}` : "–";
     const appStr = mh.par === 3 ? "–" : (e && e.gir ? `${cName(e.appClub)} ${fmt(e.gir)}` : "–");
-    rowsHtml += `<tr style="cursor:pointer;" data-jump="${mh.n}"><td><strong>${mh.n}</strong></td><td>${mh.par}</td><td style="color:${has ? (e.score <= mh.par ? "#6ee7a0" : "#ffd66b") : "#777"};font-weight:700;">${has ? e.score : "–"}</td><td>${e?.putts ?? "–"}</td><td>${teeStr}</td><td>${appStr}</td></tr>`;
+    rowsHtml += `<tr style="cursor:pointer;" data-jump="${mh.n}"><td><strong>${idx+1}</strong> <span style="opacity:.65;font-size:10px;">${mh.nine[0]}${mh.nineH}</span></td><td>${mh.par}</td><td style="color:${has ? (e.score <= mh.par ? "#6ee7a0" : "#ffd66b") : "#777"};font-weight:700;">${has ? e.score : "–"}</td><td>${e?.putts ?? "–"}</td><td>${teeStr}</td><td>${appStr}</td></tr>`;
   }
   document.getElementById("sc-tbl").innerHTML = rowsHtml;
   document.querySelectorAll("#sc-tbl tr[data-jump]").forEach(tr => tr.addEventListener("click", () => {
@@ -1852,17 +1867,39 @@ function renderRoundCard() {
     : "Log holes to see club-by-club Left/Right/Short/Long tendencies.";
 }
 
-// 18-Hole Grid Sheet
+// 27-Hole Grouped Grid Sheet (King / General / Deacon)
 function renderHoleGrid() {
-  const g = document.getElementById("hgrid"); g.innerHTML = "";
-  for (const mh of MANIFEST) {
-    const e = roundData[mh.n];
-    const b = document.createElement("button");
-    b.className = `hcard ${mh.tag}` + (mh.n === activeHoleNum ? " active" : "");
-    const scStr = e?.score ? `<span style="color:${e.score<=mh.par?"#6ee7a0":"#ffd66b"};">${e.score}</span>` : `<span style="opacity:.6;">P${mh.par}</span>`;
-    b.innerHTML = `<div class="hc-top"><span>${mh.nine[0]}${mh.nineH} · #${mh.n}</span>${scStr}</div><div class="hc-sub">${mh.yds}y · ${mh.teeClub}</div>`;
-    b.addEventListener("click", () => { closeAllSheets(); loadHole(mh.n); });
-    g.appendChild(b);
+  const wrap = document.getElementById("hgrid-wrap"); wrap.innerHTML = "";
+  document.getElementById("rot-yds").textContent = ROTATIONS[activeRot].yds;
+  document.querySelectorAll("#rot-seg button").forEach(b => b.classList.toggle("active", b.dataset.rot === activeRot));
+
+  const nines = [
+    { name: "King Nine", sub: "Par 36 · 3,306y", ids: [1,2,3,4,5,6,7,8,9] },
+    { name: "General Nine", sub: "Par 36 · 3,359y", ids: [10,11,12,13,14,15,16,17,18] },
+    { name: "Deacon Nine", sub: "Par 36 · 3,253y", ids: [19,20,21,22,23,24,25,26,27] },
+  ];
+  // Put the active rotation's two nines first, third nine cleanly below!
+  const rotFirst = activeRot === "KG" ? [0, 1, 2] : (activeRot === "GD" ? [1, 2, 0] : [2, 0, 1]);
+  for (const ni of rotFirst) {
+    const nine = nines[ni];
+    const hdr = document.createElement("div");
+    hdr.className = "nine-hdr";
+    hdr.innerHTML = `<span>${nine.name}</span><span style="opacity:.72;font-weight:600;">${nine.sub}</span>`;
+    wrap.appendChild(hdr);
+    const g = document.createElement("div");
+    g.className = "hgrid";
+    for (const id of nine.ids) {
+      const mh = MANIFEST[id - 1]; if (!mh) continue;
+      const e = roundData[mh.n];
+      const pos = holePosInRot(mh.n);
+      const b = document.createElement("button");
+      b.className = `hcard ${mh.tag}` + (mh.n === activeHoleNum ? " active" : "");
+      const scStr = e?.score ? `<span style="color:${e.score<=mh.par?"#6ee7a0":"#ffd66b"};">${e.score}</span>` : `<span style="opacity:.6;">P${mh.par}</span>`;
+      b.innerHTML = `<div class="hc-top"><span>${mh.nine[0]}${mh.nineH}${pos ? ` · #${pos}` : ""}</span>${scStr}</div><div class="hc-sub">${mh.yds}y · ${mh.teeClub}</div>`;
+      b.addEventListener("click", () => { closeAllSheets(); loadHole(mh.n); });
+      g.appendChild(b);
+    }
+    wrap.appendChild(g);
   }
 }
 
@@ -1892,9 +1929,9 @@ function renderClubPicker() {
   }
 }
 
-// Load any hole 1..18 cleanly
+// Load any hole 1..27 cleanly
 async function loadHole(n) {
-  n = Math.max(1, Math.min(18, n));
+  n = Math.max(1, Math.min(27, n));
   activeHoleNum = n;
   pinMode = "mid"; customPin = null;
   document.querySelectorAll(".pbtn").forEach(b => b.classList.toggle("active", b.dataset.pin === "mid"));
@@ -2076,10 +2113,23 @@ function render(ts) {
 }
 
 // Wire All Controls
-document.getElementById("btn-prev").addEventListener("click", () => loadHole(activeHoleNum === 1 ? 18 : activeHoleNum - 1));
-document.getElementById("btn-next").addEventListener("click", () => loadHole(activeHoleNum === 18 ? 1 : activeHoleNum + 1));
+function stepHole(delta) {
+  const ord = rotOrder();
+  const idx = ord.indexOf(activeHoleNum);
+  if (idx >= 0) loadHole(ord[(idx + delta + ord.length) % ord.length]);
+  else loadHole(((activeHoleNum - 1 + delta + 27) % 27) + 1);
+}
+document.getElementById("btn-prev").addEventListener("click", () => stepHole(-1));
+document.getElementById("btn-next").addEventListener("click", () => stepHole(1));
 document.getElementById("btn-hpick").addEventListener("click", () => toggleSheet("holes-sheet"));
 document.getElementById("close-holes").addEventListener("click", () => closeAllSheets());
+document.querySelectorAll("#rot-seg button").forEach(b => b.addEventListener("click", () => {
+  activeRot = b.dataset.rot;
+  try { localStorage.setItem("palmer_rot_v1", activeRot); } catch {}
+  renderHoleGrid();
+  if (!rotOrder().includes(activeHoleNum)) loadHole(rotOrder()[0]);
+  else syncPlanUI();
+}));
 
 document.querySelectorAll(".cbtn[data-cam]").forEach(b => b.addEventListener("click", () => { closeAllSheets(); setPreset(b.dataset.cam); }));
 document.getElementById("btn-trace").addEventListener("click", e => {
@@ -2153,7 +2203,9 @@ document.getElementById("sc-clear-hole").addEventListener("click", () => {
 });
 document.getElementById("sc-save-next").addEventListener("click", () => {
   saveRound(); closeAllSheets();
-  if (activeHoleNum < 18) loadHole(activeHoleNum + 1);
+  const ord = rotOrder();
+  const idx = ord.indexOf(activeHoleNum);
+  if (idx >= 0 && idx < ord.length - 1) loadHole(ord[idx + 1]);
   else toggleSheet("score-sheet");
 });
 document.getElementById("sc-new-round").addEventListener("click", () => {
@@ -2162,12 +2214,13 @@ document.getElementById("sc-new-round").addEventListener("click", () => {
   }
 });
 document.getElementById("sc-copy").addEventListener("click", () => {
-  const lines = ["Palmer Course (King to General · Blue Tees) Round:"];
+  const lines = [`Palmer Course (${ROTATIONS[activeRot].label} · Blue Tees) Round:`];
   let tot = 0, parT = 0;
-  for (const mh of MANIFEST) {
+  for (const id of rotOrder()) {
+    const mh = MANIFEST[id - 1]; if (!mh) continue;
     const e = roundData[mh.n]; if (!e?.score) continue;
     tot += e.score; parT += mh.par;
-    lines.push(`H${mh.n} (P${mh.par}): ${e.score} | Putts:${e.putts??"-"} | Tee:${e.teeClub} ${e.fir||e.gir||"-"} | App:${mh.par===3?"-":(e.appClub+" "+(e.gir||"-"))}`);
+    lines.push(`${mh.nine[0]}${mh.nineH} (P${mh.par}): ${e.score} | Putts:${e.putts??"-"} | Tee:${e.teeClub} ${e.fir||e.gir||"-"} | App:${mh.par===3?"-":(e.appClub+" "+(e.gir||"-"))}`);
   }
   lines.push(`TOTAL: ${tot} (${tot-parT>=0?"+":""}${tot-parT})`);
   navigator.clipboard?.writeText(lines.join("\n"));

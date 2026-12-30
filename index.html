@@ -9,7 +9,7 @@
 <meta name="theme-color" content="#132234" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="apple-touch-icon" href="icon-192.png" />
-<title>Palmer Course — 3D Caddie · King to General</title>
+<title>Palmer Course — 27-Hole 3D Caddie</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -261,7 +261,11 @@
     width: 24px; height: 24px; border-radius: 50%; font-size: 15px; cursor: pointer;
   }
 
-  /* 18-Hole Picker Grid */
+  /* 27-Hole Picker Grid & Rotation Switcher */
+  .rot-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: rgba(255,255,255,0.08); padding: 3px; border-radius: 9px; margin-bottom: 8px; }
+  .rot-seg button { border: none; background: transparent; color: rgba(255,255,255,0.8); font-size: 11px; font-weight: 800; padding: 6px 4px; border-radius: 7px; cursor: pointer; }
+  .rot-seg button.active { background: #c55a00; color: #fff; }
+  .nine-hdr { font-size: 10px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #ffd66b; margin: 8px 0 4px; display: flex; justify-content: space-between; }
   .hgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .hcard {
     border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05);
@@ -416,17 +420,23 @@
     </div>
   </footer>
 
-  <!-- 18-Hole Grid Sheet -->
+  <!-- 27-Hole Grid & Rotation Sheet -->
   <aside class="sheet sheet-dark holes-sheet hidden" id="holes-sheet">
     <div class="sh-hdr">
-      <span class="sh-ttl">Palmer · King → General · Par 72</span>
+      <span class="sh-ttl">Palmer Course · 27 Holes · Blue Tees</span>
       <button class="xbtn" id="close-holes">×</button>
     </div>
-    <div style="display:flex;gap:10px;font-size:10.5px;color:rgba(255,255,255,0.74);margin-bottom:8px;">
-      <span><span style="color:#36d977;">●</span> Scoring (K1,2,7 · G1,2,6)</span>
-      <span><span style="color:#ff4b3e;">●</span> Danger (K3,4,9 · G4,5,8)</span>
+    <div class="rot-seg" id="rot-seg">
+      <button class="active" data-rot="KG">King → Gen</button>
+      <button data-rot="GD">Gen → Dea</button>
+      <button data-rot="DK">Dea → King</button>
     </div>
-    <div class="hgrid" id="hgrid"></div>
+    <div style="display:flex;justify-content:space-between;font-size:10.5px;color:rgba(255,255,255,0.74);margin-bottom:4px;">
+      <span><span style="color:#36d977;">●</span> Scoring</span>
+      <span><span style="color:#ff4b3e;">●</span> Danger</span>
+      <span id="rot-yds" style="color:#ffd66b;font-weight:700;">6,665y · Par 72</span>
+    </div>
+    <div id="hgrid-wrap"></div>
   </aside>
 
   <!-- Tee Club & Customizable Bag Sheet -->

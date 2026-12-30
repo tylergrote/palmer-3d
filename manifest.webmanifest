@@ -1,7 +1,7 @@
 {
-  "name": "Palmer 3D Caddie — King to General",
+  "name": "Palmer 3D Caddie — 27 Holes",
   "short_name": "Palmer 3D",
-  "description": "18-hole 3D 1m LiDAR game plan, live GPS + wind caddie, green slope reader, and GHIN-style scorecard for The Woodlands CC Palmer Course (King to General).",
+  "description": "27-hole 3D 1m LiDAR game plan, live GPS + wind caddie, green slope reader, and GHIN-style scorecard for The Woodlands CC Palmer Course (King, General, Deacon).",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",

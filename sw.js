@@ -1,4 +1,4 @@
-const CACHE = "palmer-3d-v1";
+const CACHE = "palmer-3d-v2";
 const CORE = [
   "./",
   "./index.html",
@@ -7,7 +7,7 @@ const CORE = [
   "./icon-192.png",
   "./icon-512.png",
   "./holes/manifest.json",
-  ...Array.from({ length: 18 }, (_, i) => `./holes/h${String(i + 1).padStart(2, "0")}.json`),
+  ...Array.from({ length: 27 }, (_, i) => `./holes/h${String(i + 1).padStart(2, "0")}.json`),
 ];
 
 self.addEventListener("install", e => {
