@@ -1,4 +1,4 @@
-const CACHE = "palmer-3d-v2";
+const CACHE = "palmer-3d-v3";
 const CORE = [
   "./",
   "./index.html",
